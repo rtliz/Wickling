@@ -9,8 +9,8 @@
 | คำสั่ง | ทำอะไร |
 |---|---|
 | `pnpm install` | ติดตั้งครั้งแรก |
-| `pnpm dev` | เปิดเกมที่ http://localhost:5173 (มีปุ่ม "+20 ★ ทดสอบ" ในต้นไม้สกิล เฉพาะโหมดนี้) |
-| `pnpm check` | **คำสั่งตรวจหลัก**: typecheck + ให้โปรแกรมเล่นผ่านทุกห้องจริงตามกติกา + หอคอยชั้น 1–200 · ต้องผ่านก่อน commit |
+| `pnpm dev` | เปิดเกมที่ http://localhost:5173 (มีปุ่ม "+20 ★ ทดสอบ" และ "ไปชั้น…" ในต้นไม้สกิล + `?towerv=1\|2` เฉพาะโหมดนี้ · ใช้แล้วเซฟเป็น debug ไม่ขึ้นกระดาน) |
+| `pnpm check` | **คำสั่งตรวจหลัก**: typecheck + ให้โปรแกรมเล่นผ่านทุกห้องจริงตามกติกา + หอคอยรุ่น 1 ชั้น 1–200 (ลายนิ้วมือผังต้องไม่เปลี่ยน) + รุ่น 2 ชั้น 1–500 + หลักฐาน sv 1/2 + ตารางไต่ระดับ · ต้องผ่านก่อน commit |
 | `pnpm build` | build ไป `dist/` |
 | `pnpm android:sync` | build แล้วคัดลอกเข้า `android/` (Capacitor) · เปิด Android Studio ด้วย `pnpm android:open` |
 | เทสต์ `functions/` | ตรวจใบเสร็จกับ Firestore emulator + Google ปลอม (คำสั่งอยู่ใน `functions/README.md`) |
@@ -21,8 +21,8 @@
 |---|---|
 | `src/core/sim.ts` | กติกาเกมทั้งหมด (ไม่มี DOM) เป็นจังหวะคงที่ 0.25 วิ · `t` = เวลาตัวจริง, `gt` = เวลาโลก/เงา (หยุดได้ด้วยหยุดเปลว) |
 | `src/core/levels.ts` | ห้องที่ออกแบบเอง 13 ห้อง (1–5 พื้นฐาน, 6–13 ห้องสอนสกิล) |
-| `src/core/tower.ts` | หอคอย ∞ สุ่มจาก seed ของเลขชั้น · เก็บเฉพาะห้องที่ `autoSolve` เล่นผ่าน |
-| `src/core/solve.ts` | ตัวแก้ปริศนาอัตโนมัติ (ใช้แค่เงา) ใช้ทั้งในตัวสุ่มและใน `pnpm check` |
+| `src/core/tower.ts` | หอคอย ∞ สุ่มจาก seed ของเลขชั้น · `genTower(floor, sv)`: รุ่น 1 `genTowerV1` (แช่แข็ง, `autoSolve`) / รุ่น 2 `genTowerV2` + ค่าทั้งหมดใน `TOWER_V2` (เสาเพิ่ม, เลเซอร์กะพริบชั้น 12/30, ห้องมืดจากชั้น 15, ชั้น 1–8 = รุ่น 1, ใช้ `autoSolveTimed`) · GAME_DESIGN ข้อ 1 |
+| `src/core/solve.ts` | ตัวแก้ปริศนาอัตโนมัติ (ใช้แค่เงา) ใช้ทั้งในตัวสุ่มและใน `pnpm check` · `autoSolve` (รุ่น 1 ห้ามแก้) + `autoSolveTimed` (ค้นทางช่อง × จังหวะ ข้ามเลเซอร์กะพริบตอนดับ) |
 | `src/core/skills.ts` | ต้นไม้สกิล 11 สกิล + ไอคอน SVG |
 | `src/core/save.ts` | เซฟในเครื่อง (ลงลายเซ็นด้วย `saveguard.ts`) + migrate + validate · v3 = `lb` (รอบรางวัลที่ถามแล้ว, `flagged`/`debug` = ไม่ขึ้นกระดาน) ไม่มีแต้มในเซฟ |
 | `src/core/proof.ts` | หลักฐานการชนะ: เกมจดการแตะ/สกิล/การปรับเงาทุกรอบของห้อง → `replayProof()` เล่นซ้ำด้วย `sim.ts` · server ใช้ตัวเดียวกัน (`functions/game.js` สร้างด้วย `npm run sync`) · `pnpm check` ตรวจว่าคำตอบเล่นซ้ำผ่านและของปลอมไม่ผ่าน |
@@ -57,8 +57,8 @@
 | Firebase | `wickling-rtliz` (`.firebaserc`) · region `asia-southeast1` เมื่อสร้าง Firestore/Functions | สร้างแล้ว · ใช้ Analytics (เว็บ, `G-HNDE8DEH0J`) · Blaze + budget alert (2026-11-03) · Firestore `(default)` asia-southeast1 (ใช้เฉพาะ Functions, rules deny-all) · Anonymous + Google Auth เปิดแล้ว · แอป Android ลงทะเบียนแล้ว (SHA-1 upload key + debug key) · ตอนทำ Android ต้องกรอก Data safety ว่าเก็บข้อมูลการใช้งาน · ก่อนอัป Blaze ต้องตั้ง budget alert |
 | key เซฟ | `wickling.save.v1` · สำรองเซฟเสีย `wickling.save.bad` · เครื่องที่เซฟแบบมีลายเซ็นแล้ว `wickling.save.signed` · `SAVE_VERSION = 3` (v2 = หัวใจ, v3 = สถานะกระดาน) | ล็อก · ห้ามเปลี่ยน `SECRET`/`PREFIX` ใน `saveguard.ts` |
 | ลำดับห้องใน `LEVELS` | ดาวในเซฟอ้างด้วยลำดับ → เพิ่มต่อท้ายเท่านั้น | ล็อกหลังปล่อย |
-| ตัวสุ่มหอคอย (`genTower`, seed) | ห้องของแต่ละชั้นต้องเหมือนเดิม | ล็อกหลังปล่อย |
-| ผลการเล่นของ `src/core/sim.ts` + แผนที่ใน `levels.ts` + ผลของ `tower.ts` | หลักฐานการชนะ (`proof.ts`) ถูก server เล่นซ้ำ ถ้ากติกา/ห้องเปลี่ยน หลักฐานจากแอปรุ่นเก่าจะไม่ผ่าน · แก้แล้วผลเปลี่ยน = ขึ้น `SIM_VERSION` และเก็บกติกาเดิมให้ server เล่นรุ่นเก่าได้ (server รับเฉพาะ `SIM_VERSIONS`) | ล็อกหลังปล่อย (`SIM_VERSION = 1`) |
+| ตัวสุ่มหอคอย (`genTowerV1`, `genTowerV2`, `TOWER_V2`, seed) | ห้องของแต่ละชั้นต้องเหมือนเดิม | ล็อกหลังปล่อย · รุ่น 1 ล็อกด้วยลายนิ้วมือใน `scripts/check.ts` |
+| ผลการเล่นของ `src/core/sim.ts` + แผนที่ใน `levels.ts` + ผลของ `tower.ts` | หลักฐานการชนะ (`proof.ts`) ถูก server เล่นซ้ำ ถ้ากติกา/ห้องเปลี่ยน หลักฐานจากแอปรุ่นเก่าจะไม่ผ่าน · แก้แล้วผลเปลี่ยน = ขึ้น `SIM_VERSION` และเก็บกติกาเดิมให้ server เล่นรุ่นเก่าได้ (server รับเฉพาะ `SIM_VERSIONS`) | ล็อกหลังปล่อย (`SIM_VERSION = 2`, `SIM_VERSIONS = [1, 2]` ตั้งแต่ 2026-12-10: sv 1 = หอคอยรุ่น 1 + เงาครบแล้วพลาดล้างเงา · sv 2 = หอคอยรุ่น 2 + เก็บเงา) |
 | id สกิล (`root t1 t2 t3 s1 s2 s3 l1 l2 l3 cap`) | เซฟอ้างด้วย id | ล็อก |
 | product id IAP | `remove_ads` (ครั้งเดียว ฿99), `unlimited_hearts_2h` (ซื้อซ้ำได้ ฿19) · id ร่วมทั้งสตูดิโอ | เสนอ · ยังไม่สร้างใน Play Console (แพ็กแรก/คำใบ้ตัดไว้ก่อน ยังไม่มีระบบคำใบ้) |
 | AdMob | app `ca-app-pub-8745889359156577~9573034348` · banner `/1650100260` · interstitial `/3677709836` · rewarded `/8259952676` (`AD_CONFIG` + `AndroidManifest.xml`) | สร้างแล้ว 2026-11-03 · `testing: true` จนกว่าจะปล่อย (ตั้ง `false` ตอน build ปล่อยจริง) |
@@ -81,8 +81,8 @@
 ## ค้างอยู่
 
 - ทดสอบกับผู้เล่นที่ไม่รู้กติกา 2–3 คน (ยังไม่ได้ทำ)
-- หอคอยตั้งแต่ชั้น ~7 ใช้เงา 4 ตัวแทบทุกชั้น ความยากหยุดเพิ่ม · ต้องเพิ่มของใหม่ในหอคอย (เลเซอร์กะพริบ, ห้องมืด, "ห้องสกิล" ทุก 5 ชั้น)
-- ราคาสกิลตอนนี้ 2/4/6/10 ★ (ดาวทั้งเกม 39 + หอคอย) · ปรับเมื่อมีห้องครบ 30
+- หอคอยรุ่น 2 ลงโค้ดแล้ว (2026-12-10, GAME_DESIGN ข้อ 1): เสาเพิ่ม เลเซอร์กะพริบ ห้องมืด + กติกาเงาครบแล้วพลาดไม่ล้างเงา/ไม่เสียหัวใจ (`SIM_VERSION = 2`) · **ต้อง deploy functions (`submitWin` รับ sv 1/2) ก่อนปล่อยแอปรุ่นนี้** ไม่งั้นหลักฐาน sv 2 ถูกตอบ `sim-version` · ยังค้าง: ห้องสกิลทุก 5 ชั้น (เฟส 2), ลองห้องมืดบน Android สเปกต่ำที่ระดับต่ำ 15 นาที, `glow()` ใน `board.ts` ยังสร้าง gradient ทุกเฟรม (ระดับต่ำส่วนใหญ่ข้าม)
+- ราคาสกิลคงเดิม 2/4/6/10 ★ (เจ้าของเกมตัดสิน 2026-12-10) · เปลี่ยนเป็น 3/5/8/14 ★ เมื่อมีห้องครบ 30
 - ร้าน: `IAP_SERVER_READY = true` แล้ว · ยังต้องสร้าง `remove_ads` / `unlimited_hearts_2h` ใน Play Console (active) + ให้สิทธิ์ service account แล้วทดสอบด้วย license tester
 - AdMob: สร้างแอปใน AdMob → ใส่ id จริงใน `src/platform/ads.ts` + `AndroidManifest.xml` → `testing = false` · ใส่ UMP consent ที่ AdMob Console
 - Android: ไอคอน/หน้าเปิดจริงแล้ว (2026-11-03) · เข้าด้วย Google บนเครื่องจริงยังไม่ได้ทดสอบ (ต้องใช้ build ที่เซ็นด้วย key ที่ลง SHA-1 ไว้) · Analytics บน Android ส่งผ่าน Firebase JS ใน WebView (เช็ก `Capacitor.isNativePlatform()`) ยังไม่ได้ยืนยันบนเครื่องจริงว่าข้อมูลเข้า
