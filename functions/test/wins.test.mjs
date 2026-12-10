@@ -28,6 +28,10 @@ const ROOM8 = { v: 1, sv: 1, kind: 'r', n: 7, eq: ['t2', null], rounds: [{ ops: 
 // ห้อง 11 "สวิตช์คู่": เงากระจก (สกิล s3 ปรับเงาก่อนรอบสอง)
 const ROOM11 = { v: 1, sv: 1, kind: 'r', n: 10, eq: ['s3', null], rounds: [{ ops: [], inp: [[0, 'tap', 6, 1]] }, { ops: [['twin', 0]], inp: [[0, 'tap', 1, 3]] }] };
 
+// หอคอยชั้น 12: sv 1 = ห้องรุ่น 1 (แอปก่อน 2026-12-10) · sv 2 = ห้องรุ่น 2 (เลเซอร์กะพริบแถวทางออก) · สร้างจากแผนของ autoSolveTimed
+const TOWER12_V1 = {"v":1,"sv":1,"kind":"t","n":12,"eq":[null,null],"rounds":[{"ops":[],"inp":[[0,"tap",7,2]]},{"ops":[],"inp":[[0,"tap",7,2],[1,"tap",7,3]]},{"ops":[],"inp":[[0,"tap",7,2],[1,"tap",7,3],[2,"tap",7,4],[3,"tap",7,5],[4,"tap",6,5]]},{"ops":[],"inp":[[0,"tap",7,1],[4,"tap",6,1],[5,"tap",5,1]]},{"ops":[],"inp":[[0,"tap",7,1],[3,"tap",7,2],[4,"tap",6,2],[5,"tap",5,2],[6,"tap",4,2],[7,"tap",3,2],[8,"tap",2,2],[9,"tap",1,2],[10,"tap",1,3]]}]};
+const TOWER12_V2 = {"v":1,"sv":2,"kind":"t","n":12,"eq":[null,null],"rounds":[{"ops":[],"inp":[[0,"tap",7,2],[1,"tap",7,1]]},{"ops":[],"inp":[[0,"tap",7,2]]},{"ops":[],"inp":[[0,"tap",7,2],[1,"tap",7,1],[2,"tap",6,1]]},{"ops":[],"inp":[[0,"tap",7,2],[1,"tap",7,1],[2,"tap",6,1],[3,"tap",5,1]]},{"ops":[],"inp":[[0,"tap",7,3],[8,"tap",6,3],[9,"tap",5,3],[10,"tap",5,4],[11,"tap",4,4],[12,"tap",3,4],[13,"tap",3,5],[14,"tap",2,5],[15,"tap",1,5],[16,"tap",1,4],[17,"tap",1,3]]}]};
+
 before(async () => {
   for (const c of ['boards', 'boards-dev', 'players', 'players-dev', 'rate', 'seasons', 'seasonClaims', 'deleted']) await db.recursiveDelete(db.collection(c));
 });
@@ -59,7 +63,7 @@ test('หลักฐานปลอม/ไม่ชนะ/ผิดรูปแ
     { ...ROOM1, rounds: [ROOM1.rounds[1]] },                                     // ไม่มีเงายืนสวิตช์ ประตูไม่เปิด
     { ...ROOM1, rounds: [{ ops: [], inp: [[0, 'tap', 1, 3]] }, ROOM1.rounds[0]] }, // ชนะไม่ได้ในรอบสุดท้าย
     { ...ROOM1, rounds: [...ROOM1.rounds, { ops: [], inp: [[0, 'tap', 1, 3]] }] }, // มีรอบหลังชนะ
-    { ...ROOM1, sv: 2 }, { ...ROOM1, rounds: [{ ops: [7], inp: 'x' }] }, { ...ROOM1, rounds: [{ ops: [], inp: [[0, 'tap']] }] },
+    { ...ROOM1, sv: 99 }, { ...ROOM1, rounds: [{ ops: [7], inp: 'x' }] }, { ...ROOM1, rounds: [{ ops: [], inp: [[0, 'tap']] }] },
     { ...ROOM1, rounds: [{ ops: [], inp: [[0, 'tap', 0, 0]] }, ROOM1.rounds[1]] },  // แตะกำแพง
     { ...ROOM1, n: 99 }, { ...ROOM1, kind: 't', n: 0 }, { ...ROOM1, v: 2 }, null, 'x',
     { ...ROOM1, rounds: [{ ops: [['undo']], inp: [[0, 'tap', 1, 3]] }] },          // ลบเงาที่ไม่มี
@@ -154,7 +158,18 @@ test('เพดานต่อวัน → ตอบวันที่ (เก�
 });
 
 test('รุ่น sim ที่ server ไม่รู้จัก → บอกเหตุผลชัด (sim-version)', async () => {
-  const e = await err(wins.submit(user('sv'), { proof: { ...ROOM1, sv: 2 }, name: 'ภูติ' }, NOW));
+  const e = await err(wins.submit(user('sv'), { proof: { ...ROOM1, sv: 99 }, name: 'ภูติ' }, NOW));
   assert.equal(e?.code, 'invalid-argument');
   assert.match(e.message, /sim-version/);
+});
+
+test('หอคอย 2 รุ่น: หลักฐาน sv 1 เล่นด้วยห้องรุ่น 1 · sv 2 ด้วยห้องรุ่น 2 · ชั้นเดียวกันนับ 1 ครั้งต่อบัญชี', async () => {
+  assert.equal((await wins.submit(user('tv1'), { proof: TOWER12_V1, name: 'ภูติ' }, NOW)).counted, true);
+  assert.equal((await wins.submit(user('tv2'), { proof: TOWER12_V2, name: 'ภูติ' }, NOW)).counted, true);
+  // บัญชีเดียวส่งชั้นเดียวกันอีกรุ่น = ซ้ำ (proofKey เดียวกัน)
+  assert.deepEqual(await wins.submit(user('tv1'), { proof: TOWER12_V2, name: 'ภูติ' }, NOW + 60_000), { counted: false, reason: 'already' });
+  // สลับป้ายรุ่น → ห้องคนละผัง → ไม่ผ่าน
+  for (const proof of [{ ...TOWER12_V1, sv: 2 }, { ...TOWER12_V2, sv: 1 }]) {
+    assert.equal((await err(wins.submit(user('tvx'), { proof, name: 'ภูติ' }, NOW)))?.code, 'invalid-argument');
+  }
 });

@@ -57,14 +57,15 @@ function note(f: number, dur: number, type: OscillatorType = "sine", vol = .12) 
 const NOTES = [523.25, 659.25, 783.99, 987.77];
 
 // ---------- ห้องและรอบ ----------
+const towerSv = SIM_VERSION;     // รุ่นตัวสุ่มหอคอย = รุ่นกติกาของหลักฐาน
 function loadLevel(i: number) {
   levelIdx = i;
   H.attempt = null;               // ล้างเงา = จบความพยายามเดิม (เริ่มเดินครั้งหน้าในห้องที่ยังไม่ผ่านใช้หัวใจ)
-  room = parseRoom(i < 0 ? genTower(save.tower.floor) : LEVELS[i]);
+  room = parseRoom(i < 0 ? genTower(save.tower.floor, towerSv) : LEVELS[i]);
   ghosts = [];
   $("win").hidden = true;
   $("helpPop").hidden = true;
-  proof = { v: 1, sv: SIM_VERSION, kind: i < 0 ? "t" : "r", n: i < 0 ? save.tower.floor : i, eq: [...save.skills.eq], rounds: [] };
+  proof = { v: 1, sv: i < 0 ? towerSv : SIM_VERSION, kind: i < 0 ? "t" : "r", n: i < 0 ? save.tower.floor : i, eq: [...save.skills.eq], rounds: [] };
   renderSkillBar();
   startRound();
 }

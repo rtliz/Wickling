@@ -1,10 +1,12 @@
 // pnpm check: ให้โปรแกรมเล่นผ่านห้องจริงตามกติกาเกม (src/core/sim.ts)
 // 1) ห้องที่ออกแบบเอง: โครงสร้างถูกต้อง + เล่นตามคำตอบที่เขียนไว้แล้วต้องผ่าน (รวมสกิลทุกตัวที่มีห้องสอน)
-// 2) หอคอย ∞: สุ่มชั้น 1–200 แล้วให้โปรแกรมเล่นผ่านทุกชั้นด้วยเงาไม่เกิน par
+// 2) หอคอย ∞: รุ่น 1 ชั้น 1–200 ผังเหมือนเดิมทุกช่อง (ลายนิ้วมือ) และเล่นผ่าน · รุ่น 2 ชั้น 1–500 สุ่มได้และเล่นผ่าน (ตัวแก้แบบมีเวลา)
+//    ชั้น 1–8 รุ่น 2 = รุ่น 1 · หลักฐาน sv 1 / sv 2 ของชั้นเดียวกันเล่นซ้ำด้วยหอคอยรุ่นของตัวเอง
 // 1b) หลักฐานการชนะ: เล่นซ้ำแบบ server ผ่าน · ปลอมไม่ผ่าน
 // 3) เซฟ: เซฟ v1 ของผู้เล่นเดิม migrate เป็น v2 → v3 ได้ · ลายเซ็นกันแก้ · validate ตัดค่าหัวใจ · กติกาหัวใจ
 import { LEVELS } from "../src/core/levels";
-import { genTower } from "../src/core/tower";
+import { genTower, genTowerV1, TOWER_V2, pulseCount } from "../src/core/tower";
+import { createHash } from "node:crypto";
 import { autoSolve, autoSolveTimed } from "../src/core/solve";
 import { parseSave, serializeSave, SAVE_VERSION } from "../src/core/save";
 import { sealSave } from "../src/core/saveguard";
@@ -165,13 +167,16 @@ function planProof(kind: "r" | "t", n: number, rounds: Pos[][], sv = SIM_VERSION
 }
 
 // ---------- 2) หอคอย ∞ ----------
-const FLOORS = 200;
-console.log(`หอคอย ∞ ชั้น 1–${FLOORS}`);
+// ลายนิ้วมือของ genTower รุ่น 1 ชั้น 1–200 (sha256 ของ "ชั้น:par:แผนที่") วัดจากโค้ดก่อนมีรุ่น 2 (2026-12-10) · ⚠️ ห้ามแก้ค่านี้
+const V1_FINGERPRINT = "d8f79a83138bf843cdb69346f37d5b139cb1a404d4c4cdc377d0eb490b9703a4";
+const FLOORS = 200, FLOORS_V2 = 500;
+console.log(`หอคอย ∞ รุ่น 1 ชั้น 1–${FLOORS}`);
 let towerOk = 0;
-const used: number[] = [];
+const used: number[] = [], fp = createHash("sha256");
 for (let f = 1; f <= FLOORS; f++) {
   let def: LevelDef;
-  try { def = genTower(f); } catch (e) { fail(`ชั้น ${f}: ${(e as Error).message}`); continue; }
+  try { def = genTower(f, 1); } catch (e) { fail(`ชั้น ${f}: ${(e as Error).message}`); continue; }
+  fp.update(f + ":" + def.par + ":" + def.map.join("/") + "\n");
   structure(def, `ชั้น ${f}`);
   const res = autoSolve(def);
   if (res.ok && res.ghosts <= Math.min(def.par, MAX_GHOSTS)) { towerOk++; used.push(res.ghosts); }
@@ -179,6 +184,49 @@ for (let f = 1; f <= FLOORS; f++) {
 }
 const dist = [0, 1, 2, 3, 4].map(n => used.filter(x => x === n).length);
 console.log(`  ${towerOk}/${FLOORS} ชั้นเล่นผ่านอัตโนมัติ · จำนวนเงาที่ใช้ 0–4 ตัว: ${dist.join(" / ")}`);
+if (fp.digest("hex") !== V1_FINGERPRINT) fail("หอคอยรุ่น 1 ชั้น 1–200 ผังเปลี่ยน (ลายนิ้วมือไม่ตรง) · ห้ามแก้ genTowerV1");
+else console.log("  ✓ ผังรุ่น 1 ชั้น 1–200 ตรงกับของเดิมทุกช่อง (ลายนิ้วมือ)");
+
+console.log(`หอคอย ∞ รุ่น 2 ชั้น 1–${FLOORS_V2}`);
+{
+  const t0 = performance.now();
+  let ok2 = 0, sameV1 = 0, proofsOk = 0, proofsTried = 0;
+  const bands: [number, number][] = [[1, 8], [9, 11], [12, 17], [18, 25], [26, 29], [30, 39], [40, 100], [101, 200], [201, 500]];
+  const stat = bands.map(() => ({ n: 0, slack: 0, min: 99, dark: 0, pulse: 0, ghosts: 0 }));
+  for (let f = 1; f <= FLOORS_V2; f++) {
+    let def: LevelDef;
+    try { def = genTower(f, 2); } catch (e) { fail(`รุ่น 2 ชั้น ${f}: ${(e as Error).message}`); continue; }
+    structure(def, `รุ่น 2 ชั้น ${f}`);
+    if (f <= TOWER_V2.keepV1Until && def.map.join("/") === genTowerV1(f).map.join("/")) sameV1++;
+    const pulses = def.map.join("").replace(/[^{}]/g, "").length;
+    if (pulses !== pulseCount(f)) fail(`รุ่น 2 ชั้น ${f}: เลเซอร์กะพริบ ${pulses} เส้น (คาด ${pulseCount(f)})`);
+    const res = autoSolveTimed(def);
+    if (!res.ok || res.ghosts > Math.min(def.par, MAX_GHOSTS)) { fail(`รุ่น 2 ชั้น ${f}: ${res.why ?? `ใช้เงา ${res.ghosts} > par ${def.par}`}`); continue; }
+    ok2++;
+    const b = stat[bands.findIndex(([lo, hi]) => f >= lo && f <= hi)];
+    b.n++; b.slack += res.slack!; b.min = Math.min(b.min, res.slack!); b.ghosts += res.ghosts; if (def.dark) b.dark++; if (pulses) b.pulse++;
+    // หลักฐานจากแผนของตัวแก้ (แบบที่เกมจด) ต้องเล่นซ้ำผ่านที่ "server" ทุก 7 ชั้น + ช่วงที่มีของใหม่
+    if (f % 7 === 0 || f === 9 || f === 12 || f === 15 || f === 30 || f === 40) {
+      proofsTried++;
+      const pf = planProof("t", f, res.rounds!, 2), rp = replayProof(pf);
+      if (rp.ok && rp.ghosts === res.ghosts) proofsOk++; else fail(`รุ่น 2 ชั้น ${f}: หลักฐาน sv 2 เล่นซ้ำไม่ผ่าน (${rp.why})`);
+      // หลักฐานเดียวกันแต่ติดป้าย sv 1 → server ใช้ห้องรุ่น 1 (ชั้น 9+ ผังต่างกัน) ต้องไม่ผ่าน
+      if (f > TOWER_V2.keepV1Until && replayProof({ ...pf, sv: 1 }).ok) fail(`รุ่น 2 ชั้น ${f}: หลักฐานรุ่น 2 ติดป้าย sv 1 แล้วยังผ่าน`);
+    }
+  }
+  console.log(`  ${ok2}/${FLOORS_V2} ชั้นสุ่มได้และเล่นผ่าน (${Math.round(performance.now() - t0)} ms) · ชั้น 1–${TOWER_V2.keepV1Until} เหมือนรุ่น 1: ${sameV1}/${TOWER_V2.keepV1Until}`);
+  if (sameV1 !== TOWER_V2.keepV1Until) fail(`ชั้น 1–${TOWER_V2.keepV1Until} รุ่น 2 ต้องเหมือนรุ่น 1 ทุกช่อง`);
+  console.log(`  ${proofsOk}/${proofsTried} หลักฐาน sv 2 เล่นซ้ำผ่าน · ติดป้าย sv 1 ไม่ผ่าน`);
+  console.log("  ชั้น      | ห้อง | เงาเฉลี่ย | กะพริบ | มืด | เวลาเหลือเฉลี่ย/ต่ำสุด (จังหวะ)");
+  bands.forEach(([lo, hi], i) => { const b = stat[i]; if (b.n) console.log(`  ${`${lo}–${hi}`.padEnd(9)} | ${String(b.n).padStart(4)} | ${(b.ghosts / b.n).toFixed(1).padStart(9)} | ${String(b.pulse).padStart(6)} | ${String(b.dark).padStart(3)} | ${(b.slack / b.n).toFixed(1)} / ${b.min}`); });
+  // หลักฐาน sv 1 ของแอปเก่า (ชั้นรุ่น 1) ยังเล่นซ้ำผ่าน
+  let v1ok = 0;
+  for (const f of [3, 9, 12, 30, 77, 150]) {
+    const res = autoSolveTimed(genTowerV1(f)), rp = res.ok ? replayProof(planProof("t", f, res.rounds!, 1)) : null;
+    if (rp?.ok && rp.ghosts === res.ghosts) v1ok++; else fail(`หลักฐาน sv 1 ชั้น ${f} เล่นซ้ำไม่ผ่าน (${rp?.why ?? res.why})`);
+  }
+  console.log(`  ✓ หลักฐาน sv 1 (หอคอยรุ่น 1 ของแอปเก่า) เล่นซ้ำผ่าน ${v1ok}/6`);
+}
 
 // ---------- 3) เซฟและหัวใจ ----------
 console.log("เซฟ v1 → v2 → v3 และหัวใจ");

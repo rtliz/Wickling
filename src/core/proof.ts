@@ -20,8 +20,9 @@ export interface Proof { v: 1; sv: number; kind: "r" | "t"; n: number; eq: (Skil
 // รุ่นกติกาของ sim ที่หลักฐานนี้เล่นด้วย · ⚠️ หลังปล่อยเกม ถ้าแก้ sim.ts / levels.ts / tower.ts จนผลการเล่นเปลี่ยน
 // ให้ขึ้น SIM_VERSION แล้วเก็บกติกาเดิมไว้ให้ server เล่นซ้ำหลักฐานรุ่นเก่า (ไม่งั้นแอปรุ่นเก่าส่งแต้มไม่ได้)
 // server รับเฉพาะรุ่นที่อยู่ใน SIM_VERSIONS · รุ่นอื่นตอบ "sim-version"
-export const SIM_VERSION = 1;
-export const SIM_VERSIONS: readonly number[] = [1];
+// sv 1 = แอปก่อน 2026-12-10 (หอคอยรุ่น 1 + เงาครบ 4 แล้วพลาด = ล้างเงา) · sv 2 = หอคอยรุ่น 2 (GAME_DESIGN ข้อ 1)
+export const SIM_VERSION = 2;
+export const SIM_VERSIONS: readonly number[] = [1, 2];
 export interface ReplayResult { ok: boolean; why?: string; ghosts: number; stars: number; ticks: number }
 
 // เพดานขนาดหลักฐาน (กันส่งข้อมูลใหญ่ให้ server เล่นนาน)
@@ -33,10 +34,10 @@ const SKILL_IDS = new Set(["t1", "t2", "t3", "s1", "s2", "s3", "l1", "l2", "l3",
 export const proofKey = (p: Pick<Proof, "kind" | "n">) => `${p.kind}${p.n}`;
 
 /** ห้องตามหลักฐาน หรือ null ถ้าไม่มีห้องนี้ */
-export function proofLevel(kind: unknown, n: unknown): LevelDef | null {
+export function proofLevel(kind: unknown, n: unknown, sv: number = SIM_VERSION): LevelDef | null {
   if (!Number.isInteger(n)) return null;
   if (kind === "r") return (n as number) >= 0 && (n as number) < LEVELS.length ? LEVELS[n as number] : null;
-  if (kind === "t") return (n as number) >= 1 && (n as number) <= TOWER_MAX_FLOOR ? genTower(n as number) : null;
+  if (kind === "t") return (n as number) >= 1 && (n as number) <= TOWER_MAX_FLOOR ? genTower(n as number, sv) : null;
   return null;
 }
 
@@ -59,7 +60,7 @@ function replay(raw: unknown): ReplayResult {
   const p = raw as Proof;
   if (!p || typeof p !== "object" || Array.isArray(p) || p.v !== 1) return bad("format");
   if (!SIM_VERSIONS.includes(p.sv)) return bad("sim-version");
-  const def = proofLevel(p.kind, p.n);
+  const def = proofLevel(p.kind, p.n, p.sv);
   if (!def) return bad("level");
   if (!Array.isArray(p.eq) || p.eq.length > 2 || !p.eq.every(id => id === null || SKILL_IDS.has(id as string))) return bad("skills");
   const eq = new Set(p.eq.filter(Boolean) as SkillId[]);
