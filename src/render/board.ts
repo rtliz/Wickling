@@ -90,11 +90,15 @@ export function createBoard(cv: HTMLCanvasElement, stage: HTMLElement) {
     g.addColorStop(0, color); g.addColorStop(1, "rgba(0,0,0,0)");
     ctx.globalAlpha = a; ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); ctx.globalAlpha = 1;
   }
-  function hole(x: number, y: number, r: number) {
-    const g = dctx.createRadialGradient(x, y, r * .35, x, y, r);
+  // วงแสงในความมืด: วาดภาพไล่สีครั้งเดียวเป็น canvas เล็ก แล้ว drawImage ตามขนาด (ไม่สร้าง gradient ใหม่ทุกวงทุกเฟรม · กฎ performance)
+  const holeCv = document.createElement("canvas"), HOLE = 128;
+  holeCv.width = holeCv.height = HOLE;
+  {
+    const h = holeCv.getContext("2d")!, g = h.createRadialGradient(HOLE / 2, HOLE / 2, HOLE / 2 * .35, HOLE / 2, HOLE / 2, HOLE / 2);
     g.addColorStop(0, "rgba(0,0,0,1)"); g.addColorStop(1, "rgba(0,0,0,0)");
-    dctx.fillStyle = g; dctx.beginPath(); dctx.arc(x, y, r, 0, 7); dctx.fill();
+    h.fillStyle = g; h.fillRect(0, 0, HOLE, HOLE);
   }
+  function hole(x: number, y: number, r: number) { dctx.drawImage(holeCv, x - r, y - r, r * 2, r * 2); }
 
   function paintFloor() {
     if (!room) return;
@@ -172,7 +176,7 @@ export function createBoard(cv: HTMLCanvasElement, stage: HTMLElement) {
       dctx.globalCompositeOperation = "source-over"; dctx.clearRect(0, 0, Wd, Hd);
       dctx.fillStyle = `rgba(6,4,10,${alpha})`; dctx.fillRect(0, 0, Wd, Hd);
       dctx.globalCompositeOperation = "destination-out";
-      hole(px, py, TS * pr * (.96 + .04 * Math.sin(now / 90)));
+      hole(px, py, TS * pr * (q === "low" ? 1 : .96 + .04 * Math.sin(now / 90)));   // ระดับต่ำไม่สั่น
       if (r.clone) hole(...center(r.clone.p), TS * pr * .7);
       hole(...center(R.exit), TS * 1.5);
       for (const g of gpos) hole(g.x, g.y, TS * 1.05);
