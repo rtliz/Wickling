@@ -5,7 +5,7 @@
 // 3) เซฟ: เซฟ v1 ของผู้เล่นเดิม migrate เป็น v2 → v3 ได้ · ลายเซ็นกันแก้ · validate ตัดค่าหัวใจ · กติกาหัวใจ
 import { LEVELS } from "../src/core/levels";
 import { genTower } from "../src/core/tower";
-import { autoSolve } from "../src/core/solve";
+import { autoSolve, autoSolveTimed } from "../src/core/solve";
 import { parseSave, serializeSave, SAVE_VERSION } from "../src/core/save";
 import { sealSave } from "../src/core/saveguard";
 import { replayProof, SIM_VERSION, type Proof, type ProofRound, type Input, type Op } from "../src/core/proof";
@@ -136,6 +136,32 @@ console.log(`  ✓ หลักฐานจากคำตอบ ${Object.keys(S
   const passed = bads.filter(b => { try { return replayProof(b).ok; } catch { threw = true; return false; } });
   if (passed.length || threw) fail("หลักฐานผิดรูปแบบผ่านได้หรือทำให้ throw"); else console.log("  ✓ หลักฐานผิดรูปแบบ/ห้องไม่มีจริง/เกินขนาด/รุ่น sim ไม่รู้จัก ไม่ผ่าน และไม่ throw");
   if (replayProof({ ...r1, sv: 99 }).why !== "sim-version") fail("รุ่น sim ที่ไม่รู้จักต้องตอบ sim-version");
+}
+
+// ---------- 1c) ตัวแก้แบบมีเวลา (เลเซอร์กะพริบ) · แผนแปลงเป็นหลักฐานแล้ว server เล่นซ้ำได้ผลเดิม ----------
+console.log("ตัวแก้แบบมีเวลา");
+/** แผนของ autoSolveTimed (ตำแหน่งทุกจังหวะ) → หลักฐานแบบที่เกมจด: แตะช่องข้าง ๆ ทุกจังหวะที่ขยับ (แตะครั้งแรกที่จังหวะ 0 เสมอ) */
+function planProof(kind: "r" | "t", n: number, rounds: Pos[][], sv = SIM_VERSION): Proof {
+  return { v: 1, sv, kind, n, eq: [null, null], rounds: rounds.map(path => {
+    const inp: Input[] = [];
+    for (let t = 0; t + 1 < path.length; t++) if (key(path[t + 1]) !== key(path[t])) inp.push([t, "tap", path[t + 1][0], path[t + 1][1]]);
+    if (!inp.length || inp[0][0] !== 0) inp.unshift([0, "tap", path[0][0], path[0][1]]);
+    return { ops: [], inp };
+  }) };
+}
+{
+  let bad = 0;
+  LEVELS.forEach((def, i) => {
+    const res = autoSolveTimed(def);
+    if (!res.ok) { bad++; fail(`ห้อง ${i + 1}: ตัวแก้แบบมีเวลาไม่ผ่าน (${res.why})`); return; }
+    const rp = replayProof(planProof("r", i, res.rounds!));
+    if (!rp.ok || rp.ghosts !== res.ghosts) { bad++; fail(`ห้อง ${i + 1}: แผนของตัวแก้แบบมีเวลาเล่นซ้ำเป็นหลักฐานไม่ผ่าน (${rp.why})`); }
+  });
+  for (const name of ["เลเซอร์กะพริบ", "ทางแยก"]) {
+    const res = autoSolveTimed(LEVELS.find(l => l.name === name)!);
+    if (res.ghosts !== 0) { bad++; fail(`${name}: ตัวแก้แบบมีเวลาควรผ่านโดยไม่ใช้เงา (ข้ามตอนเลเซอร์ดับ) แต่ใช้ ${res.ghosts}`); }
+  }
+  if (!bad) console.log(`  ✓ ห้องสอน ${LEVELS.length} ห้องผ่านด้วยแผนแบบมีเวลา · ห้องกะพริบผ่านโดยไม่ใช้เงา · แผนเล่นซ้ำเป็นหลักฐานผ่านทุกห้อง`);
 }
 
 // ---------- 2) หอคอย ∞ ----------
