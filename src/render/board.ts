@@ -7,6 +7,7 @@ export type Quality = "high" | "mid" | "low";
 export interface View {
   room: Room; ghosts: Ghost[]; r: Round; a: number; phase: string;
   scrub: number | null; quality: Quality; lightRadius: number; flash: { color: string; at: number } | null;
+  reveal: number;   // ห้องมืด: 1 = สว่างแบบห้องปกติ (แสงแวบตอนเริ่มรอบแรกของหอคอย) · 0 = มืด
 }
 
 const INK = "#1b1430";
@@ -220,7 +221,26 @@ export function createBoard(cv: HTMLCanvasElement, stage: HTMLElement) {
       if (sg.blocked) glow(endX, endY, TS * .35, "rgba(255,90,102,.9)", .8);
     }
 
-    if (dark) paintDark(.93, v.lightRadius);
+    // เลเซอร์กะพริบ: เส้นเตือนจาง ๆ จังหวะสุดท้ายก่อนติด · ทุกระดับกราฟิก (เป็นข้อมูลเล่นเกม)
+    for (const e of R.emitters) {
+      if (e.pulse === undefined || !pulseOff(r.gt, e.pulse) || pulseOff(r.gt + 1, e.pulse)) continue;
+      let rr = e.r + e.d[0], cc = e.c + e.d[1], er = e.r, ec = e.c;
+      while (rr >= 0 && cc >= 0 && rr < R.rows && cc < R.cols) {
+        const cl = R.grid[rr][cc];
+        if (cl.t === "wall" || cl.t === "emit" || (cl.t === "door" && !r.open[cl.k])) break;
+        er = rr; ec = cc; rr += e.d[0]; cc += e.d[1];
+      }
+      if (er === e.r && ec === e.c) continue;
+      const [sx, sy] = center([e.r, e.c]), [tx, ty] = center([er, ec]);
+      ctx.globalAlpha = .25; ctx.strokeStyle = COL.laser; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(sx + e.d[1] * TS * .3, sy + e.d[0] * TS * .3); ctx.lineTo(tx + e.d[1] * TS * .5, ty + e.d[0] * TS * .5); ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+
+    if (dark) {   // แสงแวบ: ค่อย ๆ จางจากความมืดแบบห้องปกติ (ระดับต่ำ = ไม่มืด) ไปเป็นห้องมืด
+      const k = Math.max(0, Math.min(1, v.reveal)), alpha = lerp(.93, q === "low" ? 0 : .62, k);
+      if (alpha > .01) paintDark(alpha, lerp(v.lightRadius, 2.8, k));
+    }
     for (const { x, y, ci, twin } of gpos) {
       const bob = Math.sin(now / 380 + ci * 1.7 + (twin ? 1 : 0)) * TS * .05;
       if (q === "high") glow(x, y, TS * .55, COL.ghost[ci], twin ? .2 : .35);

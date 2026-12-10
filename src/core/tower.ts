@@ -155,7 +155,7 @@ export function genTowerV2(floor: number): LevelDef {
     ].filter(Boolean).join("<br>");
     const def: LevelDef = { name: `หอคอย ชั้น ${floor}`, par: D + Lz, tower: true, ...(dark ? { dark: true } : {}),
       hint: `ห้องสุ่มชั้น ${floor} · ${parts.join(" · ")}${extra ? "<br>" + extra : ""}`,
-      tip: floor === TOWER_V2.pulse1 ? "ใหม่! เลเซอร์กะพริบ: ข้ามตอนดับ" : parts.join(" · "), map: g.map(r => r.join("")) };
+      tip: floor === TOWER_V2.pulse1 ? "ใหม่! เลเซอร์กะพริบ: ข้ามตอนดับ" : [`ประตู ${D}`, `เลเซอร์ ${Lz}`, nPulse ? `กะพริบ ${nPulse}` : "", dark ? "ห้องมืด" : ""].filter(Boolean).join(" · "), map: g.map(r => r.join("")) };
     const res = autoSolveTimed(def);
     if (!res.ok || res.ghosts > def.par) continue;
     return def;

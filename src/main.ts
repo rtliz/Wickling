@@ -3,7 +3,7 @@ import {
   ACTIVE_SKILLS, MAX_GHOSTS, TICKS, TICK_MS, type Ghost, type Room, type Round, type SkillId,
 } from "./core/sim";
 import { LEVELS } from "./core/levels";
-import { genTower } from "./core/tower";
+import { genTower, TOWER_V2 } from "./core/tower";
 import { loadSave, writeSave, earnedStars, starsLeft, type SaveData } from "./core/save";
 import { BR, ICON, NODES, nodeById } from "./core/skills";
 import { createBoard, COL, type Quality } from "./render/board";
@@ -1007,7 +1007,10 @@ function frame(now: number) {
   lastFrame = now;
   if (phase === "run") while (now - last >= TICK_MS && phase === "run") { last += TICK_MS; tick(); }
   const a = phase === "run" ? Math.max(0, Math.min(1, (now - last) / TICK_MS)) : 1;
-  board.draw(now, { room, ghosts, r, a, phase, scrub, quality: quality(), lightRadius: has("l1") ? 3.4 : 1.5, flash });
+  // ห้องมืดในหอคอย: สว่าง 6 จังหวะแรกของรอบแรก (รวมตอนรอแตะ) แล้วจางมืดใน 1 จังหวะ · วาดอย่างเดียว ไม่แตะ sim
+  const rt = phase === "run" ? r.t + a : r.t;
+  const reveal = room.def.tower && room.def.dark && ghosts.length === 0 ? Math.max(0, 1 - Math.max(0, rt - TOWER_V2.darkRevealTicks)) : 0;
+  board.draw(now, { room, ghosts, r, a, phase, scrub, quality: quality(), lightRadius: has("l1") ? 3.4 : 1.5, flash, reveal });
   const left = phase === "run" ? 1 - Math.min(1, (r.t + a) / TICKS) : phase === "ready" ? 1 : 1 - r.t / TICKS;
   const pct = Math.round(Math.max(0, Math.min(1, left)) * 1000) / 10;
   if (pct !== barPct) { barPct = pct; $("bar").style.width = `calc(${pct}% - 20px)`; }
