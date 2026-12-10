@@ -57,7 +57,14 @@ function note(f: number, dur: number, type: OscillatorType = "sine", vol = .12) 
 const NOTES = [523.25, 659.25, 783.99, 987.77];
 
 // ---------- ห้องและรอบ ----------
-const towerSv = SIM_VERSION;     // รุ่นตัวสุ่มหอคอย = รุ่นกติกาของหลักฐาน
+// รุ่นตัวสุ่มหอคอย = รุ่นกติกาของหลักฐาน · pnpm dev เท่านั้น: ?towerv=1|2 สลับรุ่นไว้ดูเทียบ (ตั้ง lb.debug = ไม่ขึ้นกระดาน)
+const towerSv = (() => {
+  if (!import.meta.env.DEV) return SIM_VERSION;
+  const v = Number(new URLSearchParams(location.search).get("towerv"));
+  if (v !== 1 && v !== 2) return SIM_VERSION;
+  if (!save.lb.debug) { save.lb.debug = true; writeSave(save); }
+  return v;
+})();
 function loadLevel(i: number) {
   levelIdx = i;
   H.attempt = null;               // ล้างเงา = จบความพยายามเดิม (เริ่มเดินครั้งหน้าในห้องที่ยังไม่ผ่านใช้หัวใจ)
@@ -1016,6 +1023,18 @@ function frame(now: number) {
   if (pct !== barPct) { barPct = pct; $("bar").style.width = `calc(${pct}% - 20px)`; }
 }
 
+// ---------- God Mode (pnpm dev เท่านั้น · build จริงโค้ดและปุ่มนี้ถูกตัดทิ้ง กฎกันแฮกข้อ 9) ----------
+// "ไปชั้น N" ข้างปุ่ม +20 ★ ในต้นไม้สกิล · ใช้แล้วตั้ง lb.debug (ไม่ขึ้นกระดาน)
+function gotoFloor(n: number) {
+  if (!import.meta.env.DEV || !Number.isInteger(n) || n < 1 || n > 100000) return;
+  save.tower.floor = n; save.tower.best = Math.min(save.tower.best, n); save.lb.debug = true; writeSave(save);
+  $("treeOv").hidden = true; play(-1);
+}
+if (import.meta.env.DEV) {
+  $("treeBonus").insertAdjacentHTML("afterend", `<button class="bonus" id="treeFloor">ไปชั้น…</button>`);
+  $("treeFloor").onclick = () => { const n = Number(prompt("ไปหอคอยชั้นที่", String(save.tower.floor))); if (n) gotoFloor(n); };
+}
+
 // ---------- โฆษณาจำลอง (pnpm dev บนเบราว์เซอร์เท่านั้น · build จริงโค้ดนี้ถูกตัดทิ้ง) ----------
 if (import.meta.env.DEV && !isNative) {
   document.body.insertAdjacentHTML("beforeend", `<div id="mockAd" class="ov" hidden><div class="card">
@@ -1093,5 +1112,5 @@ requestAnimationFrame(frame);
 initAnalytics();
 Ads.init().then(() => { if (adsOn()) Ads.showBanner(); });
 // ให้สคริปต์ทดสอบ/แคปภาพอ่านและตั้งสถานะได้ (pnpm dev เท่านั้น)
-if (import.meta.env.DEV) (window as unknown as { __wk: unknown }).__wk = { save, H, openHearts, openOffer, renderHearts, loadLevel, adsOn, Ads, writeSave, Account, requireLogin, openProfile, renderAccount, show, play, openRank, openSettings, renderRankRows, onWin: () => onWin(), get proof() { return proof; } };
+if (import.meta.env.DEV) (window as unknown as { __wk: unknown }).__wk = { save, H, openHearts, openOffer, renderHearts, loadLevel, adsOn, Ads, writeSave, Account, requireLogin, openProfile, renderAccount, show, play, openRank, openSettings, renderRankRows, onWin: () => onWin(), gotoFloor, get proof() { return proof; } };
 Billing.init({ onGrant, onRevoked, shouldRestore }).catch(() => {});
