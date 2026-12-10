@@ -16,7 +16,7 @@ import { Account, cleanName, nameLength, NAME_MIN } from "./platform/account";
 import type { ProductId } from "./platform/products";
 import { Boards, type Row } from "./platform/boards";
 import { weekId, monthId, weekEndsAt, monthEndsAt, REWARD_TIERS, BOARD_SIZE } from "./core/season-rules";
-import { SIM_VERSION, type Proof, type ProofRound, type Op } from "./core/proof";
+import { SIM_VERSION, keepGhostsOnFullFail, type Proof, type ProofRound, type Op } from "./core/proof";
 import { version as APP_VERSION } from "../package.json";
 import { App } from "@capacitor/app";
 
@@ -112,6 +112,8 @@ $("banner").onclick = () => banner("");
 
 function endRound(why: string) {
   if (ghosts.length >= MAX_GHOSTS) {
+    // เงาครบแล้วพลาด: เก็บเงาไว้ ลองรอบสุดท้ายใหม่ได้ทันที ไม่เสียหัวใจ (ความพยายามเดิม) · ล้างเองได้ด้วยปุ่มย้อน/เริ่มใหม่
+    if (keepGhostsOnFullFail(proof.sv)) { note(220, .25); startRound(); banner(`พลาดรอบสุดท้าย · เงา ${MAX_GHOSTS} ตัวยังอยู่ ลองใหม่ได้เลย`); return; }
     ghosts = []; H.attempt = null; writeSave(save); startRound();
     banner(`เงาครบ ${MAX_GHOSTS} · เริ่มห้องใหม่`);   // ค่าหัวใจดูจากป้ายบนปุ่มเริ่มใหม่
     return;

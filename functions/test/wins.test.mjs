@@ -173,3 +173,10 @@ test('หอคอย 2 รุ่น: หลักฐาน sv 1 เล่นด
     assert.equal((await err(wins.submit(user('tvx'), { proof, name: 'ภูติ' }, NOW)))?.code, 'invalid-argument');
   }
 });
+
+test('sv 2 เงาครบ 4 แล้วพลาดรอบสุดท้าย: เงายังอยู่ ชนะรอบถัดไปได้ · sv 1 ล้างเงา (ไม่ผ่าน)', async () => {
+  const miss = { ops: [], inp: [[0, 'end']] };
+  const withMiss = p => ({ ...p, rounds: [...p.rounds.slice(0, -1), miss, p.rounds.at(-1)] });
+  assert.equal((await wins.submit(user('fair2'), { proof: withMiss(TOWER12_V2), name: 'ภูติ' }, NOW)).counted, true);
+  assert.equal((await err(wins.submit(user('fair1'), { proof: withMiss(TOWER12_V1), name: 'ภูติ' }, NOW)))?.code, 'invalid-argument');
+});

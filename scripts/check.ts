@@ -226,6 +226,13 @@ console.log(`หอคอย ∞ รุ่น 2 ชั้น 1–${FLOORS_V2}`);
     if (rp?.ok && rp.ghosts === res.ghosts) v1ok++; else fail(`หลักฐาน sv 1 ชั้น ${f} เล่นซ้ำไม่ผ่าน (${rp?.why ?? res.why})`);
   }
   console.log(`  ✓ หลักฐาน sv 1 (หอคอยรุ่น 1 ของแอปเก่า) เล่นซ้ำผ่าน ${v1ok}/6`);
+  // กติกาความแฟร์ (sv 2): เงาครบ 4 แล้วรอบสุดท้ายพลาด → เงายังอยู่ ลองใหม่แล้วชนะได้ · sv 1 ล้างเงา (ชนะไม่ได้)
+  const miss = { ops: [], inp: [[0, "end"]] as Input[] };
+  const withMiss = (pf: Proof): Proof => ({ ...pf, rounds: [...pf.rounds.slice(0, -1), miss, miss, pf.rounds[pf.rounds.length - 1]] });
+  const r2 = autoSolveTimed(genTower(12, 2)), r1 = autoSolveTimed(genTowerV1(12));
+  const keep = replayProof(withMiss(planProof("t", 12, r2.rounds!, 2))), wipe = replayProof(withMiss(planProof("t", 12, r1.rounds!, 1)));
+  if (keep.ok && keep.ghosts === 4 && !wipe.ok) console.log("  ✓ sv 2: เงาครบ 4 แล้วพลาดรอบสุดท้าย 2 ครั้ง เงายังอยู่และชนะได้ · sv 1 ยังล้างเงาเหมือนเดิม");
+  else fail(`กติกาเก็บเงา: sv 2 ${keep.ok ? "ok" : keep.why} (เงา ${keep.ghosts}) · sv 1 ${wipe.ok ? "ok (ผิด)" : wipe.why}`);
 }
 
 // ---------- 3) เซฟและหัวใจ ----------

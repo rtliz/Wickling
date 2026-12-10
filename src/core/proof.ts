@@ -4,7 +4,7 @@
 //
 // Proof = { v, sv: รุ่นกติกา sim, kind: "r" ห้อง | "t" หอคอย, n: ลำดับห้อง (0..) หรือเลขชั้น (1..), eq: สกิลที่ติดตัว 2 ช่อง, rounds }
 // แต่ละรอบ = { ops: การปรับเงาก่อนเริ่มรอบ, inp: [จังหวะ, "tap", แถว, คอลัมน์] | [จังหวะ, "sk", สกิล] | [จังหวะ, "end"] }
-// รอบที่ไม่ชนะ (หมดเวลา/โดนเลเซอร์/กดจบเอง) กลายเป็นเงา · เงาครบ 4 แล้วยังไม่ชนะ = ล้างเงาทั้งหมด (เหมือน endRound ใน main.ts)
+// รอบที่ไม่ชนะ (หมดเวลา/โดนเลเซอร์/กดจบเอง) กลายเป็นเงา · เงาครบ 4 แล้วยังไม่ชนะ: sv 1 = ล้างเงาทั้งหมด · sv ≥ 2 = เก็บเงาไว้ (keepGhostsOnFullFail, เหมือน endRound ใน main.ts)
 import {
   parseRoom, newRound, step, tapCell, toGhost, useSkill, starsFor,
   ACTIVE_SKILLS, MAX_GHOSTS, TICKS, type Ghost, type LevelDef, type SkillId,
@@ -23,6 +23,8 @@ export interface Proof { v: 1; sv: number; kind: "r" | "t"; n: number; eq: (Skil
 // sv 1 = แอปก่อน 2026-12-10 (หอคอยรุ่น 1 + เงาครบ 4 แล้วพลาด = ล้างเงา) · sv 2 = หอคอยรุ่น 2 (GAME_DESIGN ข้อ 1)
 export const SIM_VERSION = 2;
 export const SIM_VERSIONS: readonly number[] = [1, 2];
+/** เงาครบ 4 แล้วรอบสุดท้ายพลาด: sv ≥ 2 เก็บเงาไว้ ไม่เสียหัวใจ (GAME_DESIGN ข้อ 1.3 จ.) · sv 1 ล้างเงา */
+export const keepGhostsOnFullFail = (sv: number) => sv >= 2;
 export interface ReplayResult { ok: boolean; why?: string; ghosts: number; stars: number; ticks: number }
 
 // เพดานขนาดหลักฐาน (กันส่งข้อมูลใหญ่ให้ server เล่นนาน)
@@ -111,7 +113,7 @@ function replay(raw: unknown): ReplayResult {
       return { ok: true, ghosts: ghosts.length, stars: starsFor(ghosts.length, def.par), ticks };
     }
     if (last) return bad("no-win");
-    if (ghosts.length >= MAX_GHOSTS) ghosts = [];
+    if (ghosts.length >= MAX_GHOSTS) { if (!keepGhostsOnFullFail(p.sv)) ghosts = []; }
     else ghosts = [...ghosts, toGhost(r)];
   }
   return bad("no-win");
