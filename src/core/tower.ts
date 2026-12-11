@@ -100,6 +100,7 @@ export const pulseCount = (f: number) => (f >= TOWER_V2.pulse1 ? 1 : 0) + (f >= 
 export const isDarkFloor = (f: number) => f >= TOWER_V2.darkFrom && f > TOWER_V2.keepV1Until
   && rng(f * TOWER_V2.darkSeed + 2)() < (f >= TOWER_V2.darkHiFrom ? TOWER_V2.darkHi : TOWER_V2.darkLo);
 
+// ⚠️ ผังชั้น 1–500 ของรุ่น 2 ล็อกด้วย V2_FINGERPRINT ใน scripts/check.ts · ปล่อยแอป sv 2 แล้วห้ามแก้ (ทำรุ่น 3 + SIM_VERSION 3 แทน)
 export function genTowerV2(floor: number): LevelDef {
   if (floor <= TOWER_V2.keepV1Until) return genTowerV1(floor);
   const sk = skillFloor(floor);

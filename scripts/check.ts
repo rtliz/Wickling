@@ -171,6 +171,13 @@ function planProof(kind: "r" | "t", n: number, rounds: Pos[][], sv = SIM_VERSION
 // ---------- 2) หอคอย ∞ ----------
 // ลายนิ้วมือของ genTower รุ่น 1 ชั้น 1–200 (sha256 ของ "ชั้น:par:แผนที่") วัดจากโค้ดก่อนมีรุ่น 2 (2026-12-10) · ⚠️ ห้ามแก้ค่านี้
 const V1_FINGERPRINT = "d8f79a83138bf843cdb69346f37d5b139cb1a404d4c4cdc377d0eb490b9703a4";
+// ลายนิ้วมือของหอคอยรุ่น 2 (วัด 2026-12-11 หลังลงห้องสกิล) · ⚠️ ห้ามแก้ค่านี้เมื่อแอปที่ส่งหลักฐาน sv 2 ปล่อยแล้ว
+// server (submitWin) เล่นหลักฐาน sv 2 ซ้ำบนห้องจาก genTowerV2 · ผังเปลี่ยน = หลักฐานของผู้เล่นเดิมไม่ผ่าน
+// ต้องเปลี่ยนตัวสุ่ม/กติกา: เก็บรุ่น 2 ไว้เหมือนเดิม แล้วทำรุ่น 3 + SIM_VERSION 3 (SIM_VERSIONS เพิ่ม 3) แทน
+// V2_FINGERPRINT = ชั้น 1–500 ทุกชั้นรวมห้องสกิล: sha256 ของ "ชั้น:par:skill:dark:แผนที่" (genTowerV2 + TOWER_V2 + genSkillTemplate)
+// V2_SKILL_FINGERPRINT = คำตอบของ solveSkill ทุกห้องสกิล: sha256 ของ "ชั้น:สกิล:เงา:รอบ" (skillsolve.ts ซึ่งตัวสุ่มใช้คัดห้อง)
+const V2_FINGERPRINT = "f9aa82010145715912374f8bfffceefa62dfce561db2730849aa77b6d72cbe09";
+const V2_SKILL_FINGERPRINT = "3e9c633a692da6d449ca14ed4120ece47db8af27a768f65976d6db3570a1a4e8";
 const FLOORS = 200, FLOORS_V2 = 500;
 console.log(`หอคอย ∞ รุ่น 1 ชั้น 1–${FLOORS}`);
 let towerOk = 0;
@@ -193,11 +200,13 @@ console.log(`หอคอย ∞ รุ่น 2 ชั้น 1–${FLOORS_V2}`);
 {
   const t0 = performance.now();
   let ok2 = 0, sameV1 = 0, proofsOk = 0, proofsTried = 0;
+  const fp2 = createHash("sha256");
   const bands: [number, number][] = [[1, 8], [9, 11], [12, 17], [18, 25], [26, 29], [30, 39], [40, 100], [101, 200], [201, 500]];
   const stat = bands.map(() => ({ n: 0, slack: 0, min: 99, dark: 0, pulse: 0, ghosts: 0 }));
   for (let f = 1; f <= FLOORS_V2; f++) {
     let def: LevelDef;
     try { def = genTower(f, 2); } catch (e) { fail(`รุ่น 2 ชั้น ${f}: ${(e as Error).message}`); continue; }
+    fp2.update(`${f}:${def.par}:${def.skill ?? ""}:${def.dark ? 1 : 0}:${def.map.join("/")}\n`);
     structure(def, `รุ่น 2 ชั้น ${f}`);
     if (f <= TOWER_V2.keepV1Until && def.map.join("/") === genTowerV1(f).map.join("/")) sameV1++;
     const pulses = def.map.join("").replace(/[^{}]/g, "").length, sk = skillFloor(f);
@@ -220,6 +229,9 @@ console.log(`หอคอย ∞ รุ่น 2 ชั้น 1–${FLOORS_V2}`);
   }
   console.log(`  ${ok2}/${FLOORS_V2} ชั้นสุ่มได้และเล่นผ่าน (${Math.round(performance.now() - t0)} ms) · ชั้น 1–${TOWER_V2.keepV1Until} เหมือนรุ่น 1: ${sameV1}/${TOWER_V2.keepV1Until}`);
   if (sameV1 !== TOWER_V2.keepV1Until) fail(`ชั้น 1–${TOWER_V2.keepV1Until} รุ่น 2 ต้องเหมือนรุ่น 1 ทุกช่อง`);
+  const got2 = fp2.digest("hex");
+  if (got2 !== V2_FINGERPRINT) fail(`หอคอยรุ่น 2 ชั้น 1–${FLOORS_V2} ผังเปลี่ยน (ลายนิ้วมือ ${got2}) · รุ่น 2 แช่แข็งแล้ว ต้องทำรุ่น 3 + SIM_VERSION 3`);
+  else console.log(`  ✓ ผังรุ่น 2 ชั้น 1–${FLOORS_V2} (รวมห้องสกิล) ตรงกับของเดิมทุกช่อง (ลายนิ้วมือ)`);
   console.log(`  ${proofsOk}/${proofsTried} หลักฐาน sv 2 เล่นซ้ำผ่าน · ติดป้าย sv 1 ไม่ผ่าน`);
   console.log("  ชั้น      | ห้อง | เงาเฉลี่ย | กะพริบ | มืด | เวลาเหลือเฉลี่ย/ต่ำสุด (จังหวะ)");
   bands.forEach(([lo, hi], i) => { const b = stat[i]; if (b.n) console.log(`  ${`${lo}–${hi}`.padEnd(9)} | ${String(b.n).padStart(4)} | ${(b.ghosts / b.n).toFixed(1).padStart(9)} | ${String(b.pulse).padStart(6)} | ${String(b.dark).padStart(3)} | ${(b.slack / b.n).toFixed(1)} / ${b.min}`); });
@@ -227,9 +239,11 @@ console.log(`หอคอย ∞ รุ่น 2 ชั้น 1–${FLOORS_V2}`);
   {
     const per: Record<string, { n: number; par: number; skill: number }> = {};
     let okSk = 0, nSk = 0;
+    const fpSk = createHash("sha256");
     for (let f = TOWER_V2.skillFrom; f <= FLOORS_V2; f += TOWER_V2.skillEvery) {
       const sk = skillFloor(f)!, def = genTower(f, 2), sol = solveSkill(def, sk);
       nSk++;
+      fpSk.update(`${f}:${sk}:${sol.ok ? sol.ghosts : "x"}:${JSON.stringify(sol.rounds ?? null)}\n`);
       if (!sol.ok) { fail(`ห้องสกิลชั้น ${f} (${sk}): ตัวแก้แบบใช้สกิลไม่ผ่าน (${sol.why})`); continue; }
       const pf: Proof = { v: 1, sv: 2, kind: "t", n: f, eq: [sk, null], rounds: sol.rounds! as ProofRound[] }, rp = replayProof(pf);
       if (!rp.ok || rp.ghosts !== sol.ghosts) { fail(`ห้องสกิลชั้น ${f} (${sk}): หลักฐานแบบใช้สกิลเล่นซ้ำไม่ผ่าน (${rp.why})`); continue; }
@@ -241,6 +255,9 @@ console.log(`หอคอย ∞ รุ่น 2 ชั้น 1–${FLOORS_V2}`);
       s.n++; s.par += def.par; s.skill += sol.ghosts;
     }
     console.log(`  ${okSk}/${nSk} ห้องสกิล (ชั้น ${TOWER_V2.skillFrom}–${FLOORS_V2} ทุก ${TOWER_V2.skillEvery} ชั้น) ผ่านด้วยเงาอย่างเดียว + คำตอบแบบใช้สกิลเล่นซ้ำแบบ server ผ่าน · ถอดสกิลแล้วไม่ผ่าน`);
+    const gotSk = fpSk.digest("hex");
+    if (gotSk !== V2_SKILL_FINGERPRINT) fail(`คำตอบของ solveSkill ห้องสกิลรุ่น 2 เปลี่ยน (ลายนิ้วมือ ${gotSk}) · skillsolve.ts แช่แข็งแล้ว ต้องทำรุ่น 3 + SIM_VERSION 3`);
+    else console.log("  ✓ คำตอบ solveSkill ทุกห้องสกิลตรงกับของเดิม (ลายนิ้วมือ)");
     console.log("  สกิล | ห้อง | เงาไม่ใช้สกิล (par) | เงาเมื่อใช้สกิล");
     for (const sk of SKILL_FLOOR_ORDER) { const s = per[sk]; if (s) console.log(`  ${sk.padEnd(4)} | ${String(s.n).padStart(4)} | ${(s.par / s.n).toFixed(1).padStart(18)} | ${(s.skill / s.n).toFixed(1)}`); }
   }

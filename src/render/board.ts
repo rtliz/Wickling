@@ -87,11 +87,13 @@ export function createBoard(cv: HTMLCanvasElement, stage: HTMLElement) {
   let q: Quality = "high";
   // แสงเรือง: วาดภาพไล่สีของแต่ละสีครั้งเดียวเป็น canvas เล็ก (แคชตามสี + ขนาดตามระดับกราฟิก) แล้ว drawImage ตามขนาด
   // ไม่สร้าง gradient ใหม่ทุกเฟรม (กฎ performance แบบเดียวกับ hole()) · ระดับต่ำข้ามเหมือนเดิม · กลางใช้ภาพเล็กกว่า
-  const glowCache = new Map<string, HTMLCanvasElement>();
+  // แคชมีขอบเขต: สีมาจากค่าคงที่ในไฟล์นี้ (~10 สี × 2 ขนาด) · กันโตไม่จำกัดถ้าวันหน้าส่งสีแบบไดนามิก: เกิน GLOW_MAX ล้างทิ้งแล้ววาดใหม่
+  const glowCache = new Map<string, HTMLCanvasElement>(), GLOW_MAX = 32;
   function glowImg(color: string) {
     const size = q === "high" ? 128 : 64, k = size + color;
     let cv2 = glowCache.get(k);
     if (!cv2) {
+      if (glowCache.size >= GLOW_MAX) glowCache.clear();
       cv2 = document.createElement("canvas"); cv2.width = cv2.height = size;
       const h = cv2.getContext("2d")!, g = h.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
       g.addColorStop(0, color); g.addColorStop(1, "rgba(0,0,0,0)");
