@@ -12,7 +12,7 @@
 | `wins.js` | **`submitWin`** แต้มกระดาน: รับหลักฐานการชนะ → เล่นซ้ำด้วย `game.js` → +1 ให้กระดาน `all` / สัปดาห์ / เดือน · ห้อง/ชั้นละ 1 แต้มต่อบัญชี (`players/{uid}/won/{key}`) · เพดาน 60 แต้ม/วัน (เวลาไทย) · เวลาเล่นสะสม (แต้มมาเร็วกว่าเวลาเล่นจริงไม่ได้) · 120 คำขอ/ชม. · deploy แล้ว 2026-11-03 |
 | `seasons.js` | `claimSeason` รางวัลหัวใจรอบล่าสุดที่จบ (ยก LumiFlip: Google เท่านั้น ครั้งเดียวต่อรอบ ล็อก 50 อันดับเป็น hash) + `writePoints` · deploy แล้ว 2026-11-03 |
 | `season-rules.js` | รหัสรอบ (เวลาไทย) + ตารางรางวัล · สำเนาของ `../src/core/season-rules.ts` (เทสต์ตรวจว่าตรงกัน) |
-| `game.js` | **ไฟล์สร้าง (ไม่อยู่ใน git)**: `npm run sync` รวม `../src/core/proof.ts` + `sim.ts` + `levels.ts` + `tower.ts` ด้วย rolldown · รันเองก่อน `npm test` และใน predeploy (`firebase.json`) จึงเป็นกติกาเดียวกับเกมเสมอ |
+| `game.js` | **ไฟล์สร้าง (ไม่อยู่ใน git)**: `npm run sync` รวม `../src/core/proof.ts` + `sim.ts` + `levels.ts` + `tower.ts` (+ `solve.ts` / `skillsolve.ts`) ด้วย rolldown · รันเองก่อน `npm test` และใน predeploy (`firebase.json`) จึงเป็นกติกาเดียวกับเกมเสมอ |
 | `products.js` | ตารางสินค้า → ของที่ได้ **ต้องตรงกับ `../src/platform/products.ts`** (เทสต์ตรวจให้) |
 | `play.js` | คุยกับ Google Play Developer API (`com.wickling.puzzle`) ด้วย service account ของ Functions (ไม่มีไฟล์ key) |
 | `test/` | เทสต์กับ Firestore emulator + Google ปลอม |
