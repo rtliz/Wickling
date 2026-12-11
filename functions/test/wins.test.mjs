@@ -174,6 +174,18 @@ test('หอคอย 2 รุ่น: หลักฐาน sv 1 เล่นด
   }
 });
 
+// ห้องสกิลของหอคอยรุ่น 2 (ทุก 5 ชั้นจากชั้น 10): คำตอบแบบใช้สกิลจาก solveSkill (src/core/skillsolve.ts) · ชั้น 15 เปลวพุ่ง, ชั้น 45 แยกเปลว
+const SKILL15 = {"v":1,"sv":2,"kind":"t","n":15,"eq":["l2",null],"rounds":[{"ops":[],"inp":[[0,"tap",7,2],[1,"tap",7,3],[2,"tap",6,3],[3,"tap",5,3],[4,"tap",5,4]]},{"ops":[],"inp":[[0,"tap",7,2],[1,"tap",7,3],[2,"tap",6,3],[3,"tap",5,3],[4,"tap",5,2],[5,"tap",4,2],[6,"tap",3,2],[7,"sk","l2"],[7,"tap",1,2]]}]};
+const SKILL45 = {"v":1,"sv":2,"kind":"t","n":45,"eq":["cap",null],"rounds":[{"ops":[],"inp":[[0,"sk","cap"],[0,"tap",6,5],[0,"sk","cap"],[2,"tap",6,3],[3,"tap",5,3],[4,"tap",4,3],[5,"tap",4,2],[6,"tap",4,1],[7,"tap",3,1]]},{"ops":[],"inp":[[0,"sk","cap"],[0,"tap",6,5],[0,"sk","cap"],[4,"tap",6,3],[5,"tap",5,3],[6,"tap",4,3],[7,"tap",3,3],[8,"tap",3,4],[9,"tap",3,5],[10,"tap",2,5]]},{"ops":[],"inp":[[0,"sk","cap"],[0,"tap",6,5],[0,"sk","cap"],[5,"tap",6,3],[6,"tap",5,3],[7,"tap",4,3],[8,"tap",3,3],[9,"tap",3,2],[10,"tap",2,2],[11,"tap",1,2]]}]};
+test('ห้องสกิล (sv 2): คำตอบแบบใช้สกิลได้แต้ม · ไม่ได้ติดสกิลหรือติดป้าย sv 1 ไม่ผ่าน', async () => {
+  for (const [i, proof] of [SKILL15, SKILL45].entries()) {
+    assert.equal((await wins.submit(user('skf' + i), { proof, name: 'ภูติ' }, NOW)).counted, true);
+    for (const bad of [{ ...proof, eq: [null, null] }, { ...proof, sv: 1 }]) {
+      assert.equal((await err(wins.submit(user('skx' + i), { proof: bad, name: 'ภูติ' }, NOW)))?.code, 'invalid-argument');
+    }
+  }
+});
+
 test('sv 2 เงาครบ 4 แล้วพลาดรอบสุดท้าย: เงายังอยู่ ชนะรอบถัดไปได้ · sv 1 ล้างเงา (ไม่ผ่าน)', async () => {
   const miss = { ops: [], inp: [[0, 'end']] };
   const withMiss = p => ({ ...p, rounds: [...p.rounds.slice(0, -1), miss, p.rounds.at(-1)] });

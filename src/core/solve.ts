@@ -10,7 +10,7 @@ export interface SolveResult {
   slack?: number;     // autoSolveTimed: รอบสุดท้ายถึงทางออกแล้วเหลือเวลากี่จังหวะ
 }
 
-function targetsOf(room: Room) {
+export function targetsOf(room: Room) {
   const out: { p: Pos; kind: "switch" | "block"; k: string; lane?: number }[] = [];
   room.grid.forEach((row, r) => row.forEach((c, cc) => { if (c.t === "switch") out.push({ p: [r, cc], kind: "switch", k: c.k }); }));
   room.emitters.forEach((e, i) => { if (e.pulse === undefined) out.push({ p: [e.r + e.d[0], e.c + e.d[1]], kind: "block", k: "L" + i, lane: i }); });
@@ -85,10 +85,10 @@ export function autoSolve(def: LevelDef | Room): SolveResult {
 // ลำแสง/ประตูของแต่ละจังหวะคำนวณด้วย evaluate() ของ sim จริง (เงาที่มีอยู่เดินตามที่จดไว้) แล้วเล่นแผนซ้ำด้วย step() ยืนยันอีกที
 // ใช้แค่เงา ไม่ใช้สกิล · ไม่มีการสุ่ม ผลเหมือนเดิมทุกครั้ง · autoSolve เดิมเก็บไว้ให้หอคอยรุ่น 1 (ห้ามแก้ ผลต้องเหมือนเดิม)
 
-interface Probe { beam: Set<string>[]; open: Record<string, boolean>[] }
+export interface Probe { beam: Set<string>[]; open: Record<string, boolean>[] }
 
 /** ลำแสงและประตูทุกจังหวะ 0..TICKS จากเงาที่มี · ตัวจริงจอดไว้ในกำแพง (ไม่กดสวิตช์ ไม่บังลำแสง) */
-function probe(room: Room, ghosts: Ghost[]): Probe {
+export function probe(room: Room, ghosts: Ghost[]): Probe {
   let park: Pos = room.start;
   outer: for (let r = 0; r < room.rows; r++) for (let c = 0; c < room.cols; c++) if (room.grid[r][c].t === "wall") { park = [r, c]; break outer; }
   const rd = newRound(room, ghosts), out: Probe = { beam: [], open: [] };
@@ -100,13 +100,14 @@ function probe(room: Room, ghosts: Ghost[]): Probe {
   return out;
 }
 
-/** ทางที่เร็วที่สุด (ช่อง × จังหวะ) จากจุดเริ่มถึงเป้า · zapOk = ถึงเป้าตอนลำแสงติดได้ · คืนตำแหน่งทุกจังหวะ 0..ถึงเป้า */
-function timedPath(room: Room, pr: Probe, to: Pos, zapOk: boolean, avoid: Pos | null): Pos[] | null {
+/** ทางที่เร็วที่สุด (ช่อง × จังหวะ) จากจุดเริ่มถึงเป้า · zapOk = ถึงเป้าตอนลำแสงติดได้ · คืนตำแหน่งทุกจังหวะ t0..ถึงเป้า
+ *  from/t0: เริ่มจากช่องอื่นหรือกลางรอบ (ตัวแก้ห้องสกิลใช้ เช่น หลังย้อนเปลว) · ค่าเริ่มต้น = จุดเริ่มที่จังหวะ 0 */
+export function timedPath(room: Room, pr: Probe, to: Pos, zapOk: boolean, avoid: Pos | null, from: Pos = room.start, t0 = 0): Pos[] | null {
   const R = room.rows, C = room.cols, N = R * C, goal = to[0] * C + to[1], bad = avoid ? avoid[0] * C + avoid[1] : -1;
   const prev = new Int32Array(N * (TICKS + 1)).fill(-1);
-  let layer = [room.start[0] * C + room.start[1]];
-  prev[layer[0]] = layer[0];
-  for (let t = 0; t < TICKS && layer.length; t++) {
+  let layer = [from[0] * C + from[1]];
+  prev[t0 * N + layer[0]] = layer[0];
+  for (let t = t0; t < TICKS && layer.length; t++) {
     const next: number[] = [];
     for (const cur of layer) {
       const r = (cur / C) | 0, c = cur % C;
@@ -122,7 +123,7 @@ function timedPath(room: Room, pr: Probe, to: Pos, zapOk: boolean, avoid: Pos | 
         prev[idx] = cur;
         if (n === goal) {
           const path: Pos[] = [];
-          for (let tt = t + 1, k = n; tt >= 0; tt--) { path.unshift([(k / C) | 0, k % C]); k = prev[tt * N + k]; }
+          for (let tt = t + 1, k = n; tt >= t0; tt--) { path.unshift([(k / C) | 0, k % C]); k = prev[tt * N + k]; }
           return path;
         }
         next.push(n);

@@ -2,10 +2,12 @@
 // 1) ห้องที่ออกแบบเอง: โครงสร้างถูกต้อง + เล่นตามคำตอบที่เขียนไว้แล้วต้องผ่าน (รวมสกิลทุกตัวที่มีห้องสอน)
 // 2) หอคอย ∞: รุ่น 1 ชั้น 1–200 ผังเหมือนเดิมทุกช่อง (ลายนิ้วมือ) และเล่นผ่าน · รุ่น 2 ชั้น 1–500 สุ่มได้และเล่นผ่าน (ตัวแก้แบบมีเวลา)
 //    ชั้น 1–8 รุ่น 2 = รุ่น 1 · หลักฐาน sv 1 / sv 2 ของชั้นเดียวกันเล่นซ้ำด้วยหอคอยรุ่นของตัวเอง
+//    ห้องสกิลทุก 5 ชั้น (10, 15 …): ผ่านด้วยเงาอย่างเดียว (par) และคำตอบแบบใช้สกิลเล่นซ้ำแบบ server ผ่าน · ถอดสกิลแล้วไม่ผ่าน
 // 1b) หลักฐานการชนะ: เล่นซ้ำแบบ server ผ่าน · ปลอมไม่ผ่าน
 // 3) เซฟ: เซฟ v1 ของผู้เล่นเดิม migrate เป็น v2 → v3 ได้ · ลายเซ็นกันแก้ · validate ตัดค่าหัวใจ · กติกาหัวใจ
 import { LEVELS } from "../src/core/levels";
-import { genTower, genTowerV1, TOWER_V2, pulseCount } from "../src/core/tower";
+import { genTower, genTowerV1, TOWER_V2, pulseCount, skillFloor, SKILL_FLOOR_ORDER } from "../src/core/tower";
+import { solveSkill, SAVES_GHOST } from "../src/core/skillsolve";
 import { createHash } from "node:crypto";
 import { autoSolve, autoSolveTimed } from "../src/core/solve";
 import { parseSave, serializeSave, SAVE_VERSION } from "../src/core/save";
@@ -198,8 +200,10 @@ console.log(`หอคอย ∞ รุ่น 2 ชั้น 1–${FLOORS_V2}`);
     try { def = genTower(f, 2); } catch (e) { fail(`รุ่น 2 ชั้น ${f}: ${(e as Error).message}`); continue; }
     structure(def, `รุ่น 2 ชั้น ${f}`);
     if (f <= TOWER_V2.keepV1Until && def.map.join("/") === genTowerV1(f).map.join("/")) sameV1++;
-    const pulses = def.map.join("").replace(/[^{}]/g, "").length;
-    if (pulses !== pulseCount(f)) fail(`รุ่น 2 ชั้น ${f}: เลเซอร์กะพริบ ${pulses} เส้น (คาด ${pulseCount(f)})`);
+    const pulses = def.map.join("").replace(/[^{}]/g, "").length, sk = skillFloor(f);
+    const wantPulse = !sk || sk === "l1" ? pulseCount(f) : sk === "t3" ? Math.max(1, pulseCount(f)) : sk === "t2" ? 2 : 0;
+    if (pulses !== wantPulse) fail(`รุ่น 2 ชั้น ${f}: เลเซอร์กะพริบ ${pulses} เส้น (คาด ${wantPulse})`);
+    if (sk && def.skill !== sk) fail(`รุ่น 2 ชั้น ${f}: ห้องสกิลต้องแนะนำ ${sk} (ได้ ${def.skill})`);
     const res = autoSolveTimed(def);
     if (!res.ok || res.ghosts > Math.min(def.par, MAX_GHOSTS)) { fail(`รุ่น 2 ชั้น ${f}: ${res.why ?? `ใช้เงา ${res.ghosts} > par ${def.par}`}`); continue; }
     ok2++;
@@ -219,6 +223,27 @@ console.log(`หอคอย ∞ รุ่น 2 ชั้น 1–${FLOORS_V2}`);
   console.log(`  ${proofsOk}/${proofsTried} หลักฐาน sv 2 เล่นซ้ำผ่าน · ติดป้าย sv 1 ไม่ผ่าน`);
   console.log("  ชั้น      | ห้อง | เงาเฉลี่ย | กะพริบ | มืด | เวลาเหลือเฉลี่ย/ต่ำสุด (จังหวะ)");
   bands.forEach(([lo, hi], i) => { const b = stat[i]; if (b.n) console.log(`  ${`${lo}–${hi}`.padEnd(9)} | ${String(b.n).padStart(4)} | ${(b.ghosts / b.n).toFixed(1).padStart(9)} | ${String(b.pulse).padStart(6)} | ${String(b.dark).padStart(3)} | ${(b.slack / b.n).toFixed(1)} / ${b.min}`); });
+  // ห้องสกิล (GAME_DESIGN ข้อ 1.3 ง.): คำตอบแบบใช้สกิลของทุกห้องสกิล = หลักฐานที่ server เล่นซ้ำผ่าน · ถอดสกิลออกแล้วไม่ผ่าน
+  {
+    const per: Record<string, { n: number; par: number; skill: number }> = {};
+    let okSk = 0, nSk = 0;
+    for (let f = TOWER_V2.skillFrom; f <= FLOORS_V2; f += TOWER_V2.skillEvery) {
+      const sk = skillFloor(f)!, def = genTower(f, 2), sol = solveSkill(def, sk);
+      nSk++;
+      if (!sol.ok) { fail(`ห้องสกิลชั้น ${f} (${sk}): ตัวแก้แบบใช้สกิลไม่ผ่าน (${sol.why})`); continue; }
+      const pf: Proof = { v: 1, sv: 2, kind: "t", n: f, eq: [sk, null], rounds: sol.rounds! as ProofRound[] }, rp = replayProof(pf);
+      if (!rp.ok || rp.ghosts !== sol.ghosts) { fail(`ห้องสกิลชั้น ${f} (${sk}): หลักฐานแบบใช้สกิลเล่นซ้ำไม่ผ่าน (${rp.why})`); continue; }
+      if (SAVES_GHOST.has(sk) ? sol.ghosts >= def.par : sol.ghosts > def.par) { fail(`ห้องสกิลชั้น ${f} (${sk}): ใช้สกิลแล้วเงา ${sol.ghosts} ไม่น้อยกว่า par ${def.par}`); continue; }
+      if (sk !== "l1" && replayProof({ ...pf, eq: [null, null] }).ok) { fail(`ห้องสกิลชั้น ${f} (${sk}): ไม่ได้ติดสกิลแต่หลักฐานยังผ่าน`); continue; }
+      if (rp.stars !== 3) { fail(`ห้องสกิลชั้น ${f}: ใช้สกิลแล้วไม่ได้ 3 ดาว`); continue; }
+      okSk++;
+      const s = per[sk] ??= { n: 0, par: 0, skill: 0 };
+      s.n++; s.par += def.par; s.skill += sol.ghosts;
+    }
+    console.log(`  ${okSk}/${nSk} ห้องสกิล (ชั้น ${TOWER_V2.skillFrom}–${FLOORS_V2} ทุก ${TOWER_V2.skillEvery} ชั้น) ผ่านด้วยเงาอย่างเดียว + คำตอบแบบใช้สกิลเล่นซ้ำแบบ server ผ่าน · ถอดสกิลแล้วไม่ผ่าน`);
+    console.log("  สกิล | ห้อง | เงาไม่ใช้สกิล (par) | เงาเมื่อใช้สกิล");
+    for (const sk of SKILL_FLOOR_ORDER) { const s = per[sk]; if (s) console.log(`  ${sk.padEnd(4)} | ${String(s.n).padStart(4)} | ${(s.par / s.n).toFixed(1).padStart(18)} | ${(s.skill / s.n).toFixed(1)}`); }
+  }
   // หลักฐาน sv 1 ของแอปเก่า (ชั้นรุ่น 1) ยังเล่นซ้ำผ่าน
   let v1ok = 0;
   for (const f of [3, 9, 12, 30, 77, 150]) {
