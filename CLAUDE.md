@@ -64,7 +64,7 @@
 | product id IAP | `remove_ads` (ครั้งเดียว ฿99), `unlimited_hearts_2h` (ซื้อซ้ำได้ ฿19) · id ร่วมทั้งสตูดิโอ | เสนอ · ยังไม่สร้างใน Play Console (แพ็กแรก/คำใบ้ตัดไว้ก่อน ยังไม่มีระบบคำใบ้) |
 | AdMob | app `ca-app-pub-8745889359156577~9573034348` · banner `/1650100260` · interstitial `/3677709836` · rewarded `/8259952676` (`AD_CONFIG` + `AndroidManifest.xml`) | สร้างแล้ว 2026-11-03 · `testing: true` จนกว่าจะปล่อย (ตั้ง `false` ตอน build ปล่อยจริง) |
 | ระดับกราฟิก | อัตโนมัติ / สูง / กลาง / ต่ำ (`wickling.settings`) | ทำแล้ว |
-| id ใน studio-cms | `wickling` | ยังไม่ได้เพิ่มใน `studio-cms/src/games.ts` |
+| id ใน studio-cms | `wickling` | เพิ่มแล้ว 2026-12-11 (`inGameNews: false` จนกว่าจะมีกระดานข่าวในเกม) |
 
 ## กันแฮก
 
